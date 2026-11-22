@@ -1,0 +1,41 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: cisnienie-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cisnienie
+      POSTGRES_USER: ${DB_user}
+      POSTGRES_PASSWORD: ${DB_password}
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U appuser -d cisnienie"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    ADMIN_USER: admin
+    ADMIN_PASSWORD: admin123
+    build: ./backend
+    container_name: cisnienie-backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://${DB_user}:${DB_password}@db:5432/cisnienie
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    image: nginx:alpine
+    container_name: cisnienie-web
+    restart: unless-stopped
+    ports:
+      - "8085:80"
+    volumes:
+      - ./frontend/html:/usr/share/nginx/html:ro
+      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend

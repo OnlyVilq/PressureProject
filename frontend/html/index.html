@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Monitor Ciśnienia Krwi</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/pl.js" defer></script>
+  <script src="app.js" defer></script>
+  <style>
+    :root { --pico-font-size: 95%; }
+    header.app-header {
+      padding-bottom: 0.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .header-actions button {
+      width: auto;
+      margin-bottom: 0;
+      padding: 0.35rem 0.75rem;
+      font-size: 0.85rem;
+    }
+    .auth-box {
+      max-width: 420px;
+      margin: 3rem auto;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+    }
+    .stat-card { margin-bottom: 0; padding: 0.9rem 1rem; }
+    .stat-card small { display: block; color: var(--pico-muted-color); margin-bottom: 0.25rem; }
+    .stat-value { font-size: 1.35rem; font-weight: 700; line-height: 1.2; }
+    .chart-wrapper { position: relative; height: 300px; width: 100%; }
+    .badge {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-ok { background: rgba(16, 185, 129, 0.18); color: #10b981; }
+    .badge-norm { background: rgba(59, 130, 246, 0.18); color: #3b82f6; }
+    .badge-warn { background: rgba(245, 158, 11, 0.2); color: #d97706; }
+    .badge-high { background: rgba(239, 68, 68, 0.18); color: #ef4444; }
+    .badge-low { background: rgba(139, 92, 246, 0.18); color: #8b5cf6; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+    .toolbar select, .toolbar button { width: auto; margin-bottom: 0; }
+    .btn-small { padding: 0.25rem 0.55rem; font-size: 0.8rem; margin-bottom: 0; }
+    .feedback { min-height: 1.4rem; margin-top: 0.5rem; font-size: 0.9rem; }
+    .feedback.error { color: #ef4444; }
+    .feedback.success { color: #10b981; }
+    td, th { white-space: nowrap; }
+    td.note-cell { white-space: normal; min-width: 140px; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <!-- Ekran logowania -->
+    <section id="auth-view" class="auth-box" hidden>
+      <article>
+        <header><strong>Logowanie do dziennika pomiarów</strong></header>
+        <form id="login-form">
+          <label>
+            Nazwa użytkownika
+            <input type="text" id="login-username" autocomplete="username" required>
+          </label>
+          <label>
+            Hasło
+            <input type="password" id="login-password" autocomplete="current-password" required>
+          </label>
+          <button type="submit" id="login-btn">Zaloguj</button>
+          <div id="login-feedback" class="feedback" role="status"></div>
+        </form>
+      </article>
+    </section>
+
+    <!-- Właściwa aplikacja -->
+    <section id="app-view" hidden>
+      <header class="app-header">
+        <div>
+          <h2 style="margin-bottom: 0;">Monitor ciśnienia krwi</h2>
+          <small style="color: var(--pico-muted-color);">
+            Profil: <strong id="current-username"></strong>
+          </small>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="secondary outline" id="toggle-admin-btn" hidden>Panel admina</button>
+          <button type="button" class="contrast outline" id="logout-btn">Wyloguj</button>
+        </div>
+      </header>
+
+      <!-- Panel administratora -->
+      <article id="admin-panel" hidden>
+        <header><strong>Panel administratora – zarządzanie profilami</strong></header>
+        <form id="create-user-form">
+          <div class="grid">
+            <label>
+              Nazwa nowego użytkownika
+              <input type="text" id="new-username" minlength="2" maxlength="40" placeholder="np. mama" required>
+            </label>
+            <label>
+              Hasło
+              <input type="password" id="new-password" minlength="4" placeholder="min. 4 znaki" required>
+            </label>
+          </div>
+          <button type="submit" id="create-user-btn" style="width: auto;">Dodaj użytkownika</button>
+          <div id="admin-feedback" class="feedback" role="status"></div>
+        </form>
+
+        <div class="overflow-auto" style="margin-top: 1rem;">
+          <table class="striped">
+            <thead>
+              <tr>
+                <th>Użytkownik</th>
+                <th>Rola</th>
+                <th>Pomiary</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="admin-users-body"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- Formularz dodawania pomiaru -->
+      <article>
+        <header><strong>Nowy pomiar</strong></header>
+        <form id="bp-form">
+          <div class="grid">
+            <label>
+              Skurczowe (SYS)
+              <input type="number" id="systolic" inputmode="numeric" min="40" max="300" placeholder="np. 120" required>
+            </label>
+            <label>
+              Rozkurczowe (DIA)
+              <input type="number" id="diastolic" inputmode="numeric" min="30" max="200" placeholder="np. 80" required>
+            </label>
+            <label>
+              Tętno (PUL)
+              <input type="number" id="pulse" inputmode="numeric" min="25" max="250" placeholder="np. 70" required>
+            </label>
+          </div>
+
+          <div class="grid">
+            <label>
+              Data i godzina
+	      <input type="text" id="measured-at" placeholder="DD/MM/RRRR GG:MM" required>
+            </label>
+            <label>
+              Notatka (opcjonalnie)
+              <input type="text" id="note" maxlength="300" placeholder="np. rano na czczo, po kawie">
+            </label>
+          </div>
+
+          <button type="submit" id="submit-btn">Zapisz pomiar</button>
+          <div id="form-feedback" class="feedback" role="status"></div>
+        </form>
+      </article>
+
+      <!-- Filtry i eksport -->
+      <section class="toolbar">
+        <div style="display: flex; align-items: center; gap: 0.5rem;">
+          <label for="days-filter" style="margin-bottom: 0;">Zakres:</label>
+          <select id="days-filter" aria-label="Zakres dni">
+            <option value="7">Ostatnie 7 dni</option>
+            <option value="30" selected>Ostatnie 30 dni</option>
+            <option value="90">Ostatnie 90 dni</option>
+            <option value="">Wszystkie</option>
+          </select>
+        </div>
+        <button type="button" class="secondary outline" id="export-csv-btn">Eksportuj CSV</button>
+      </section>
+
+      <!-- Zestawienie -->
+      <section class="stats-grid">
+        <article class="stat-card">
+          <small>Średnie ciśnienie</small>
+          <div class="stat-value" id="stat-avg-bp">—</div>
+          <div id="stat-avg-badge" style="margin-top: 0.3rem;"></div>
+        </article>
+        <article class="stat-card">
+          <small>Średnie tętno</small>
+          <div class="stat-value" id="stat-avg-pulse">—</div>
+        </article>
+        <article class="stat-card">
+          <small>Zakres (Min / Max)</small>
+          <div class="stat-value" id="stat-range" style="font-size: 1.05rem;">—</div>
+        </article>
+        <article class="stat-card">
+          <small>Liczba pomiarów</small>
+          <div class="stat-value" id="stat-count">0</div>
+        </article>
+      </section>
+
+      <!-- Wykres -->
+      <article>
+        <header><strong>Przebieg w czasie</strong></header>
+        <div class="chart-wrapper">
+          <canvas id="bp-chart"></canvas>
+        </div>
+      </article>
+
+      <!-- Tabela historii -->
+      <article>
+        <header><strong>Historia pomiarów</strong></header>
+        <div class="overflow-auto">
+          <table class="striped">
+            <thead>
+              <tr>
+                <th>Data i godzina</th>
+                <th>Ciśnienie (mmHg)</th>
+                <th>Ocena</th>
+                <th>Tętno</th>
+                <th>Notatka</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="measurements-body">
+              <tr><td colspan="6">Ładowanie danych...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>
