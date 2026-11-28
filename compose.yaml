@@ -11,19 +11,19 @@ services:
       - ./pgdata:/var/lib/postgresql/data
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U appuser -d cisnienie"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_user} -d cisnienie"]
       interval: 5s
       timeout: 3s
       retries: 5
 
   backend:
-    ADMIN_USER: admin
-    ADMIN_PASSWORD: admin123
     build: ./backend
     container_name: cisnienie-backend
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://${DB_user}:${DB_password}@db:5432/cisnienie
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
     depends_on:
       db:
         condition: service_healthy
