@@ -6,4 +6,8 @@ sth like this
 ```
 DB_user=youruser
 DB_password=yourpassword
+
+ADMIN_USER: youradminuser
+ADMIN_PASSWORD: youradminpassword
 ```
+this is dsigned to work with NPM, wich is not included. Firgure it out yourself.

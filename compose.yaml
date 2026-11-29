@@ -32,6 +32,23 @@ services:
     networks:
       - presure_backend
 
+  whisper:
+    image: onerahmet/openai-whisper-asr-webservice:latest
+    container_name: cisnienie-whisper
+    restart: unless-stopped
+    environment:
+      ASR_ENGINE: faster_whisper
+      ASR_MODEL: small
+      MODEL_IDLE_TIMEOUT: 0
+      CT2_FORCE_CPU_ISA: GENERIC
+      CT2_USE_MKL: 0
+    volumes:
+      - ./whisper-cache:/root/.cache
+    networks:
+      - presure_backend
+      - whisper_download
+
+
   web:
     image: nginx:alpine
     container_name: cisnienie-web
@@ -51,3 +68,5 @@ networks:
     external: true
   presure_backend:
     internal: true
+  whisper_download:
+    driver: bridge

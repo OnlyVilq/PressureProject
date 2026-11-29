@@ -414,3 +414,55 @@ initDb()
     console.error('Błąd inicjalizacji bazy danych:', err);
     process.exit(1);
   });
+// --- Transkrypcja głosu przez lokalnego Whispera ---
+app.post(
+  '/api/transcribe',
+  requireAuth,
+  express.raw({ type: '*/*', limit: '10mb' }),
+  async (req, res) => {
+    try {
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        return res.status(400).json({ error: 'Brak pliku audio.' });
+      }
+
+      const contentType = (req.headers['content-type'] || 'audio/webm').split(';')[0].trim();
+      const ext = contentType.includes('mp4')
+        ? 'mp4'
+        : contentType.includes('ogg')
+          ? 'ogg'
+          : contentType.includes('wav')
+            ? 'wav'
+            : 'webm';
+
+      const form = new FormData();
+      form.append('audio_file', new Blob([req.body], { type: contentType }), `recording.${ext}`);
+
+      const whisperRes = await fetch(
+        'http://whisper:9000/asr?encode=true&task=transcribe&language=pl&output=json',
+        { method: 'POST', body: form }
+      );
+
+      if (!whisperRes.ok) {
+        const errText = await whisperRes.text();
+        console.error('Whisper error:', whisperRes.status, errText);
+        return res.status(502).json({ error: 'Błąd serwera transkrypcji.' });
+      }
+
+      const rawText = await whisperRes.text();
+      let text = rawText.trim();
+      try {
+        const parsed = JSON.parse(rawText);
+        if (typeof parsed.text === 'string') {
+          text = parsed.text.trim();
+        }
+      } catch {
+        // Gdyby odpowiedź przyszła jako zwykły tekst
+      }
+
+      res.json({ text });
+    } catch (err) {
+      console.error('Transcribe error:', err);
+      res.status(500).json({ error: 'Nie udało się połączyć z usługą Whisper.' });
+    }
+  }
+);

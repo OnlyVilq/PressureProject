@@ -510,3 +510,155 @@ exportCsvBtn.addEventListener('click', () => {
     showAuthView();
   }
 })();
+// --- Dyktowanie pomiarów (MediaRecorder -> lokalny Whisper) ---
+(function initVoiceInput() {
+  const voiceBtn = document.getElementById('voice-btn');
+  if (!voiceBtn) return;
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+    voiceBtn.disabled = true;
+    voiceBtn.title = 'Nagrywanie audio wymaga HTTPS oraz nowoczesnej przeglądarki.';
+    return;
+  }
+
+  const WORD_NUMS = {
+    zero: 0, jeden: 1, jedna: 1, dwa: 2, dwie: 2, trzy: 3, cztery: 4,
+    pięć: 5, sześć: 6, siedem: 7, osiem: 8, dziewięć: 9,
+    dziesięć: 10, jedenaście: 11, dwanaście: 12, trzynaście: 13, czternaście: 14,
+    piętnaście: 15, szesnaście: 16, siedemnaście: 17, osiemnaście: 18, dziewiętnaście: 19,
+    dwadzieścia: 20, trzydzieści: 30, czterdzieści: 40, pięćdziesiąt: 50,
+    sześćdziesiąt: 60, siedemdziesiąt: 70, osiemdziesiąt: 80, dziewięćdziesiąt: 90,
+    sto: 100, dwieście: 200,
+  };
+
+  function extractNumbers(transcript) {
+    const tokens = transcript.toLowerCase().replaceAll(',', ' ').split(/\s+/);
+    const numbers = [];
+    let current = null;
+
+    const flush = () => {
+      if (current !== null) {
+        numbers.push(current);
+        current = null;
+      }
+    };
+
+    for (const raw of tokens) {
+      const token = raw.replace(/[.;:!?]/g, '');
+      if (/^\d+$/.test(token)) {
+        flush();
+        numbers.push(Number(token));
+        continue;
+      }
+      if (token in WORD_NUMS) {
+        const val = WORD_NUMS[token];
+        if (current === null) {
+          current = val;
+        } else if (val >= 100 || (val >= 10 && current % 100 !== 0)) {
+          flush();
+          current = val;
+        } else if (val < 10 && (current % 10 !== 0 || (current % 100 >= 10 && current % 100 < 20))) {
+          flush();
+          current = val;
+        } else {
+          current += val;
+        }
+      } else {
+        flush();
+      }
+    }
+    flush();
+    return numbers;
+  }
+
+  let mediaRecorder = null;
+  let audioChunks = [];
+  let activeStream = null;
+  let isRecording = false;
+
+  voiceBtn.addEventListener('click', async () => {
+    if (isRecording && mediaRecorder) {
+      mediaRecorder.stop();
+      return;
+    }
+
+    try {
+      activeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioChunks = [];
+      mediaRecorder = new MediaRecorder(activeStream);
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) audioChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = async () => {
+        isRecording = false;
+        if (activeStream) {
+          activeStream.getTracks().forEach((t) => t.stop());
+          activeStream = null;
+        }
+
+        voiceBtn.disabled = true;
+        voiceBtn.textContent = 'Przetwarzam...';
+        showFeedback(formFeedbackEl, 'Wysyłanie nagrania do lokalnego Whispera...', 'success');
+
+        try {
+          const mimeType = mediaRecorder.mimeType || audioChunks[0]?.type || 'audio/webm';
+          const audioBlob = new Blob(audioChunks, { type: mimeType });
+
+          const res = await fetch('/api/transcribe', {
+            method: 'POST',
+            headers: { 'Content-Type': mimeType.split(';')[0] || 'application/octet-stream' },
+            body: audioBlob,
+          });
+
+          if (res.status === 401) {
+            showAuthView();
+            return;
+          }
+
+          const data = await res.json();
+          if (!res.ok) {
+            showFeedback(formFeedbackEl, data.error || 'Błąd rozpoznawania mowy.', 'error');
+            return;
+          }
+
+          const transcript = (data.text || '').trim();
+          const nums = extractNumbers(transcript);
+
+          if (nums.length < 2) {
+            showFeedback(formFeedbackEl, `Usłyszano: „${transcript || '(cisza)'}” – podaj minimum 2 liczby (SYS i DIA).`, 'error');
+            return;
+          }
+
+          systolicEl.value = nums[0];
+          diastolicEl.value = nums[1];
+          if (nums.length >= 3) {
+            pulseEl.value = nums[2];
+          }
+
+          const noteMatch = transcript.match(/\b(?:notatka|uwaga|komentarz)\b[:\s]*(.+)$/i);
+          if (noteMatch && noteMatch[1]) {
+            noteEl.value = noteMatch[1].trim();
+          }
+
+          showFeedback(formFeedbackEl, `Rozpoznano: „${transcript}”. Sprawdź i kliknij Zapisz.`, 'success');
+        } catch (err) {
+          console.error(err);
+          showFeedback(formFeedbackEl, 'Błąd połączenia z serwerem podczas transkrypcji.', 'error');
+        } finally {
+          voiceBtn.disabled = false;
+          voiceBtn.textContent = 'Dyktuj pomiar';
+        }
+      };
+
+      mediaRecorder.start();
+      isRecording = true;
+      voiceBtn.textContent = 'Stop (nagrywam...)';
+      showFeedback(formFeedbackEl, 'Mów np. „120 na 80 tętno 72”, potem kliknij Stop.', 'success');
+    } catch (err) {
+      console.error(err);
+      showFeedback(formFeedbackEl, 'Brak dostępu do mikrofonu (wymagane HTTPS i zgoda w przeglądarce).', 'error');
+    }
+  });
+})();
