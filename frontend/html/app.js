@@ -305,7 +305,6 @@ async function loadAdminUsers() {
   }
 }
 
-// --- Zdarzenia ---
 loginForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   showFeedback(loginFeedbackEl, '', '');
@@ -496,7 +495,6 @@ exportCsvBtn.addEventListener('click', () => {
   URL.revokeObjectURL(url);
 });
 
-// Start aplikacji
 (async function init() {
   try {
     const res = await fetch('/api/me');
@@ -510,7 +508,7 @@ exportCsvBtn.addEventListener('click', () => {
     showAuthView();
   }
 })();
-// --- Dyktowanie pomiarów (MediaRecorder -> lokalny Whisper) ---
+
 (function initVoiceInput() {
   const voiceBtn = document.getElementById('voice-btn');
   if (!voiceBtn) return;

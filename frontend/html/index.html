@@ -79,7 +79,6 @@
 </head>
 <body>
   <main class="container">
-    <!-- Ekran logowania -->
     <section id="auth-view" class="auth-box" hidden>
       <article>
         <header><strong>Logowanie do dziennika pomiarów</strong></header>
@@ -98,7 +97,6 @@
       </article>
     </section>
 
-    <!-- Właściwa aplikacja -->
     <section id="app-view" hidden>
       <header class="app-header">
         <div>
@@ -113,7 +111,6 @@
         </div>
       </header>
 
-      <!-- Panel administratora -->
       <article id="admin-panel" hidden>
         <header><strong>Panel administratora – zarządzanie profilami</strong></header>
         <form id="create-user-form">
@@ -146,7 +143,6 @@
         </div>
       </article>
 
-      <!-- Formularz dodawania pomiaru -->
       <article>
         <header><strong>Nowy pomiar</strong></header>
         <form id="bp-form">
@@ -184,7 +180,6 @@
         </form>
       </article>
 
-      <!-- Filtry i eksport -->
       <section class="toolbar">
         <div style="display: flex; align-items: center; gap: 0.5rem;">
           <label for="days-filter" style="margin-bottom: 0;">Zakres:</label>
@@ -198,7 +193,6 @@
         <button type="button" class="secondary outline" id="export-csv-btn">Eksportuj CSV</button>
       </section>
 
-      <!-- Zestawienie -->
       <section class="stats-grid">
         <article class="stat-card">
           <small>Średnie ciśnienie</small>
@@ -219,7 +213,6 @@
         </article>
       </section>
 
-      <!-- Wykres -->
       <article>
         <header><strong>Przebieg w czasie</strong></header>
         <div class="chart-wrapper">
@@ -227,7 +220,6 @@
         </div>
       </article>
 
-      <!-- Tabela historii -->
       <article>
         <header><strong>Historia pomiarów</strong></header>
         <div class="overflow-auto">

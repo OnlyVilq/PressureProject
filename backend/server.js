@@ -12,7 +12,6 @@ const pool = new Pool({
 
 app.use(express.json());
 
-// --- Pomocnicze funkcje krypto i ciasteczek ---
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(password, salt, 64).toString('hex');
@@ -56,7 +55,6 @@ function clearSessionCookie(res) {
   );
 }
 
-// --- Automatyczna migracja bazy i konto startowe admina ---
 async function initDb() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS users (
@@ -112,7 +110,6 @@ async function initDb() {
   );
 }
 
-// --- Middleware autoryzacji ---
 async function requireAuth(req, res, next) {
   try {
     const { sid } = parseCookies(req);
@@ -149,7 +146,6 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-// --- Endpointy publiczne i logowanie ---
 app.get('/api/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
@@ -211,7 +207,6 @@ app.post('/api/logout', async (req, res) => {
   res.status(204).send();
 });
 
-// --- Pomiary (izolowane per zalogowany użytkownik) ---
 app.get('/api/measurements', requireAuth, async (req, res) => {
   try {
     const days = req.query.days ? Number(req.query.days) : null;
@@ -337,7 +332,6 @@ app.delete('/api/measurements/:id', requireAuth, async (req, res) => {
   }
 });
 
-// --- Panel administratora ---
 app.get('/api/admin/users', requireAuth, requireAdmin, async (_req, res) => {
   try {
     const { rows } = await pool.query(`
@@ -414,7 +408,7 @@ initDb()
     console.error('Błąd inicjalizacji bazy danych:', err);
     process.exit(1);
   });
-// --- Transkrypcja głosu przez lokalnego Whispera ---
+
 app.post(
   '/api/transcribe',
   requireAuth,
@@ -456,7 +450,7 @@ app.post(
           text = parsed.text.trim();
         }
       } catch {
-        // Gdyby odpowiedź przyszła jako zwykły tekst
+
       }
 
       res.json({ text });
